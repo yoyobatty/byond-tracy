@@ -1681,7 +1681,9 @@ struct utracy_source_location {
 	int unsigned color;
 };
 
-static struct utracy_source_location srclocs[0x14000];
+/* one entry per proc in the loaded world, filled in by build_srclocs() */
+static struct utracy_source_location *srclocs;
+static int unsigned srclocs_len;
 
 UTRACY_INTERNAL UTRACY_INLINE
 void utracy_emit_zone_begin(struct utracy_source_location const *const srcloc) {
@@ -3024,7 +3026,7 @@ void *utracy_server_thread_start(void *user) {
 /* byond hooks */
 UTRACY_INTERNAL
 struct object UTRACY_WINDOWS_CDECL UTRACY_LINUX_REGPARM(3) exec_proc(struct proc *proc) {
-	if(likely(proc->procdef < 0x14000)) {
+	if(likely(proc->procdef < srclocs_len)) {
 		utracy_emit_zone_begin(srclocs + proc->procdef);
 
 		/* procs with pre-existing contexts are resuming from sleep */
@@ -3148,14 +3150,38 @@ void *hook(char *const restrict dst, char *const restrict src, char unsigned siz
 #endif
 
 UTRACY_INTERNAL
-void build_srclocs(void) {
+int build_srclocs(void) {
 #define byond_get_string(id) ((id) < *byond.strings_len ? *(*byond.strings + (id)) : NULL)
 #define byond_get_misc(id) ((id) < *byond.miscs_len ? *(*byond.miscs + (id)) : NULL)
 #define byond_get_procdef(id) ((id) < *byond.procdefs_len ? (*byond.procdefs) + (id) * byond.procdef_desc.size : NULL)
 #define byond_get_procdef_path(procdef) *((int unsigned *) ((procdef) + byond.procdef_desc.path))
 #define byond_get_procdef_bytecode(procdef) *((int unsigned *) ((procdef) + byond.procdef_desc.bytecode))
 
-	for(int unsigned i=0; i<0x14000; i++) {
+	int unsigned len = *byond.procdefs_len;
+	if(0 == len) {
+		return 0;
+	}
+
+	/* sized to the world, so big codebases like tg (90k procs) get every proc profiled */
+	size_t size = (size_t) len * sizeof(*srclocs);
+#if defined(UTRACY_WINDOWS)
+	srclocs = VirtualAlloc(NULL, size, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+	if(NULL == srclocs) {
+		LOG_DEBUG_ERROR;
+		return -1;
+	}
+
+#elif defined(UTRACY_LINUX)
+	void *mem = mmap(NULL, size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+	if(MAP_FAILED == mem) {
+		LOG_DEBUG_ERROR;
+		return -1;
+	}
+
+	srclocs = mem;
+
+#endif
+	for(int unsigned i=0; i<len; i++) {
 		char *name = NULL;
 		char *function = "<?>";
 		char *file = "<?.dm>";
@@ -3199,6 +3225,9 @@ void build_srclocs(void) {
 			.color = color
 		};
 	}
+
+	srclocs_len = len;
+	return 0;
 
 #undef byond_get_string
 #undef byond_get_misc
@@ -3356,7 +3385,9 @@ char *UTRACY_WINDOWS_CDECL UTRACY_LINUX_CDECL init(int argc, char **argv) {
 
 #endif
 
-	build_srclocs();
+	if(0 != build_srclocs()) {
+		return "failed to allocate source locations";
+	}
 
 #if defined(UTRACY_LINUX)
 	linux_main_tid = syscall(__NR_gettid);
