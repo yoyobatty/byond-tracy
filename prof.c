@@ -497,7 +497,7 @@ unsigned LZ4_NbCommonBytes(reg_t val) {
 	_BitScanForward(&r, (LZ4_u32) val);
 	return (unsigned) r >> 3u;
 
-#elif __has_builtin(__builtin_ctx)
+#elif __has_builtin(__builtin_ctz)
 	return (unsigned) __builtin_ctz((LZ4_u32) val) >> 3u;
 
 #else
