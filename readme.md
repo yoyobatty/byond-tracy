@@ -84,6 +84,14 @@ UTRACY_BIND_ADDRESS
 UTRACY_BIND_PORT
 ```
 
+the defaults are `127.0.0.1` and `8086`, so only programs on the same machine can connect.
+
+be careful binding to a public address. there is no password, and the viewer asks for strings and source locations by raw memory address, so anyone who can reach the port can read the server's memory or crash it. to profile a remote server, keep the default and forward the port over ssh instead:
+```sh
+ssh -L 8086:127.0.0.1:8086 user@your-server
+```
+then point tracy at `127.0.0.1` on your own machine.
+
 ## building
 
 You can download a precompiled byond-tracy executable from the [latest release](https://github.com/spacestation13/byond-tracy/releases/latest).
