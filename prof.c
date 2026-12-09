@@ -1393,7 +1393,8 @@ UTRACY_INTERNAL UTRACY_INLINE
 int event_queue_init(void) {
 	utracy.queue.producer_tail_cache = 0;
 	utracy.queue.consumer_head_cache = 0;
-	atomic_store_seqcst(&utracy.queue.head, 1);
+	/* start empty (head == tail), so the first viewer never reads a slot nobody wrote */
+	atomic_store_seqcst(&utracy.queue.head, 0);
 	atomic_store_seqcst(&utracy.queue.tail, 0);
 	return 0;
 }
