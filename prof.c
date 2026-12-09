@@ -1665,6 +1665,7 @@ void get_cpu_info(char *manufacturer, int unsigned *cpu_id) {
 #define UTRACY_PROTOCOL_0_12_0 (74) // Also covers 0.12.1 and 0.12.2
 #define UTRACY_PROTOCOL_0_13_0 (76)
 #define UTRACY_PROTOCOL_0_14_0 (82)
+#define UTRACY_PROTOCOL_0_15_0 (83)
 
 #define UTRACY_EVT_ZONEBEGIN (15)
 #define UTRACY_EVT_ZONEEND (17)
@@ -2045,7 +2046,9 @@ int utracy_protocol_init(int unsigned version) {
 			utracy.protocol.query_data_transfer_part = 15;
 			break;
 
+		/* 0.15 bumped the version but kept every message we send the same as 0.14 */
 		case UTRACY_PROTOCOL_0_14_0:
+		case UTRACY_PROTOCOL_0_15_0:
 			utracy.protocol.zone_begin = 19;
 			utracy.protocol.zone_end = 25;
 			utracy.protocol.zone_color = 81;
@@ -2528,7 +2531,9 @@ int utracy_write_source_code(int unsigned id) {
 		case UTRACY_PROTOCOL_0_11_0:
 		case UTRACY_PROTOCOL_0_11_1:
 		case UTRACY_PROTOCOL_0_12_0:
-		case UTRACY_PROTOCOL_0_13_0:;
+		case UTRACY_PROTOCOL_0_13_0:
+		case UTRACY_PROTOCOL_0_14_0:
+		case UTRACY_PROTOCOL_0_15_0:;
 			struct network_response_source_code msg = {
 				.type = utracy.protocol.response_source_code_unavail,
 				.id = id
@@ -2816,7 +2821,8 @@ int utracy_send_welcome(void) {
 			break;
 
 		case UTRACY_PROTOCOL_0_13_0:
-		case UTRACY_PROTOCOL_0_14_0:;
+		case UTRACY_PROTOCOL_0_14_0:
+		case UTRACY_PROTOCOL_0_15_0:;
 #pragma pack(push, 1)
 			struct network_welcome {
 				double multiplier;
