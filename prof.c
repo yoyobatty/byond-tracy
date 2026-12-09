@@ -2896,11 +2896,6 @@ int utracy_client_negotiate(void) {
 		return -1;
 	}
 
-	/* calibrate delay for pre-0.13 protocols */
-	if(utracy.protocol.version < UTRACY_PROTOCOL_0_13_0) {
-		utracy.info.delay = calibrate_delay();
-	}
-
 	/* success */
 	char unsigned response = 1;
 	if(0 != utracy_client_send(&response, sizeof(response))) {
@@ -3367,7 +3362,8 @@ char *UTRACY_WINDOWS_CDECL UTRACY_LINUX_CDECL init(int argc, char **argv) {
 	}
 
 	utracy.info.resolution = calibrate_resolution();
-	utracy.info.delay = 0; // calibrate later if needed (pre-0.13 protocols)
+	/* only pre-0.13 tracy uses this, but measure it now while nothing else touches the queue */
+	utracy.info.delay = calibrate_delay();
 	utracy.info.multiplier = calibrate_multiplier();
 	utracy.info.epoch = unix_timestamp();
 	utracy.info.exec_time = unix_timestamp();
