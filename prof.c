@@ -3323,6 +3323,39 @@ char *UTRACY_WINDOWS_CDECL UTRACY_LINUX_CDECL init(int argc, char **argv) {
 
 	LOG_INFO("byond build = %d\n", byond_build);
 
+	build_srclocs();
+
+#if defined(UTRACY_LINUX)
+	linux_main_tid = syscall(__NR_gettid);
+#endif
+
+	if(0 != utracy_server_init()) {
+		return "failed to init server";
+	}
+
+	utracy.info.resolution = calibrate_resolution();
+	utracy.info.delay = 0; // calibrate later if needed (pre-0.13 protocols)
+	utracy.info.multiplier = calibrate_multiplier();
+	utracy.info.epoch = unix_timestamp();
+	utracy.info.exec_time = unix_timestamp();
+	utracy.info.init_end = utracy_tsc();
+
+#if defined(UTRACY_WINDOWS)
+	if(NULL == CreateThread(NULL, 0, utracy_server_thread_start, NULL, 0, NULL)) {
+		LOG_DEBUG_ERROR;
+		return "CreateThread failed";
+	}
+
+#elif defined(UTRACY_LINUX)
+	pthread_t thr;
+	if(0 != pthread_create(&thr, NULL, utracy_server_thread_start, NULL)) {
+		LOG_DEBUG_ERROR;
+		return "pthread_create failed";
+	}
+
+#endif
+
+	/* hook last, so a failed init never leaves the hooks filling a queue nobody empties */
 	byond.orig_exec_proc = hook((void *) exec_proc, byond.exec_proc, prologues[0], byond.trampoline.exec_proc);
 	if(NULL == byond.orig_exec_proc) {
 		LOG_DEBUG_ERROR;
@@ -3352,38 +3385,6 @@ char *UTRACY_WINDOWS_CDECL UTRACY_LINUX_CDECL init(int argc, char **argv) {
 	if(0 != mprotect(&byond.trampoline, UTRACY_PAGE_SIZE, PROT_READ | PROT_EXEC)) {
 		LOG_DEBUG_ERROR;
 		return "failed to set trampoline access protection";
-	}
-
-#endif
-
-	build_srclocs();
-
-#if defined(UTRACY_LINUX)
-	linux_main_tid = syscall(__NR_gettid);
-#endif
-
-	if(0 != utracy_server_init()) {
-		return "failed to init server";
-	}
-
-	utracy.info.resolution = calibrate_resolution();
-	utracy.info.delay = 0; // calibrate later if needed (pre-0.13 protocols)
-	utracy.info.multiplier = calibrate_multiplier();
-	utracy.info.epoch = unix_timestamp();
-	utracy.info.exec_time = unix_timestamp();
-	utracy.info.init_end = utracy_tsc();
-
-#if defined(UTRACY_WINDOWS)
-	if(NULL == CreateThread(NULL, 0, utracy_server_thread_start, NULL, 0, NULL)) {
-		LOG_DEBUG_ERROR;
-		return "CreateThread failed";
-	}
-
-#elif defined(UTRACY_LINUX)
-	pthread_t thr;
-	if(0 != pthread_create(&thr, NULL, utracy_server_thread_start, NULL)) {
-		LOG_DEBUG_ERROR;
-		return "pthread_create failed";
 	}
 
 #endif
