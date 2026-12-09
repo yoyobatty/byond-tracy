@@ -1769,14 +1769,19 @@ int utracy_server_init(void) {
 	}
 
 #if defined(UTRACY_WINDOWS)
-	char opt = 1;
+	/* on windows SO_REUSEADDR lets a second server bind the same port, so ask for the port to ourselves */
+	BOOL opt = TRUE;
+	if(0 != setsockopt(utracy.sock.server, SOL_SOCKET, SO_EXCLUSIVEADDRUSE, (char *) &opt, sizeof(opt))) {
+		LOG_DEBUG_ERROR;
+		return -1;
+	}
 #elif defined(UTRACY_LINUX)
 	int opt = 1;
-#endif
 	if(0 != setsockopt(utracy.sock.server, SOL_SOCKET, SO_REUSEADDR, &opt, sizeof(opt))) {
 		LOG_DEBUG_ERROR;
 		return -1;
 	}
+#endif
 
 #if defined(UTRACY_WINDOWS)
 	char node[64] = "127.0.0.1\0";
